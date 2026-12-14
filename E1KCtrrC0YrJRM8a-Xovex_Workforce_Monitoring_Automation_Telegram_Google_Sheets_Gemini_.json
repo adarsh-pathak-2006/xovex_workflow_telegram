@@ -1,0 +1,1523 @@
+{
+  "name": "Xovex - Workforce Monitoring Automation (Telegram + Google Sheets + Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "40 11,13,15,17 * * 1-5"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "20 12,14,16,18 * * 1-5"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0 13,15,17,19 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "6c0cc2f0-3e79-47b2-8c8c-d14c7635f5bf",
+      "name": "Schedule - Intern Check-in Slots",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "143c2436-7a0d-45b8-8af9-e05119f60f34",
+              "name": "geminiApiKey",
+              "value": "AQ.Ab8RN6IAVOWepB_JJymqEtXh20f8K4ys48VimTr3JGhfT1i2BA",
+              "type": "string"
+            },
+            {
+              "id": "d9955796-60d9-4bd0-a7cd-c8b3066faf84",
+              "name": "trackerDateTabFormat",
+              "value": "yyyy-MM-dd",
+              "type": "string"
+            },
+            {
+              "id": "4b02c956-93ba-4500-8616-ed32ac5b9a83",
+              "name": "testMode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "e29c2ad4-a07e-48d3-91ba-3afbdb75fb7c",
+              "name": "testChatId",
+              "value": "5421179222",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e66dd738-544b-4153-b017-afdee06bfc2a",
+      "name": "Config - Intern Reminders",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1172141371,
+          "mode": "list",
+          "cachedResultName": "2026-11-18",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=1172141371"
+        },
+        "options": {}
+      },
+      "id": "ca6ab042-8a33-4e6d-9a91-6a570b8af9c6",
+      "name": "Read Today - Intern Tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 472825042,
+          "mode": "list",
+          "cachedResultName": "Employee Directory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=472825042"
+        },
+        "options": {}
+      },
+      "id": "61f311a7-9909-49fd-9928-0a442d3f329e",
+      "name": "Read Employee Directory - Interns",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        368
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "e527e314-f6a4-424f-94f0-9c9800757555",
+      "name": "Wait - Intern Sheet Reads",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        656,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds the current check-in slot, matches eligible interns and skips already-filled cells.\nconst cfg = $('Config - Intern Reminders').first().json;\nconst tracker = $('Read Today - Intern Tracker').all().map(x=>x.json);\nconst directory = $('Read Employee Directory - Interns').all().map(x=>x.json);\nif (!tracker.length) throw new Error('No tracker rows returned. Confirm the daily tab and header row.');\nif (!directory.length) throw new Error('Employee Directory is empty.');\nconst norm = v => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g,'');\nconst get = (o, names) => { for (const a of names) { const k=Object.keys(o||{}).find(x=>norm(x)===norm(a)); if(k!==undefined) return o[k]; } return ''; };\nconst now = new Date();\nconst parts = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now);\nconst hh=Number(parts.find(x=>x.type==='hour').value), mm=Number(parts.find(x=>x.type==='minute').value);\nconst nowMin=hh*60+mm;\nconst slots=[\n {time:'11:40',idx:2},{time:'12:20',idx:3},{time:'13:00',idx:4},{time:'13:40',idx:5},\n {time:'14:20',idx:6},{time:'15:00',idx:7},{time:'15:40',idx:8},{time:'16:20',idx:9},\n {time:'17:00',idx:10},{time:'17:40',idx:11},{time:'18:20',idx:12},{time:'19:00',idx:13}\n];\nconst slot=slots.find(s=>Math.abs(nowMin-(Number(s.time.slice(0,2))*60+Number(s.time.slice(3))))<=2);\nif(!slot) return [];\nconst dirByName=new Map();\nfor(const p of directory){const n=String(get(p,['Name'])).trim().toLowerCase();if(n)dirByName.set(n,p);}\nconst out=[];\nfor(let i=0;i<tracker.length;i++){\n const row=tracker[i], keys=Object.keys(row).filter(k=>!['row_number','rowNumber','_rowNumber'].includes(k) && !k.startsWith('_'));\n if(keys.length<14) throw new Error('Daily Intern Tracker must have at least columns A:N in the expected order.');\n const nameKey=keys.find(k=>norm(k).includes('employeename')) || keys[0];\n const taskKey=keys.find(k=>norm(k).includes('whatinternisworkingon')) || keys[1];\n const name=String(row[nameKey]??'').trim(); if(!name) continue;\n const slotKey=keys[slot.idx]; if(String(row[slotKey]??'').trim()) continue;\n const person=dirByName.get(name.toLowerCase()); if(!person) continue;\n const active=String(get(person,['Active'])).trim().toLowerCase();\n const enabled=String(get(person,['Telegram_Enabled','Telegram Enabled'])).trim().toLowerCase();\n const chat=String(get(person,['Telegram_Chat_ID','Telegram Chat ID','TelegramChatID'])).trim();\n if(['no','false','0','inactive'].includes(active)) continue;\n if(!['yes','true','1'].includes(enabled)) continue;\n if(!chat) continue;\n const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);\n out.push({json:{\n  employeeName:name,employeeId:get(person,['Employee_ID','Employee ID']),\n  task:String(row[keys[1]]??'').trim(),chatId:chat,slotTime:slot.time,\n  trackerRow:row,trackerNameKey:keys[0],trackerSlotKey:slotKey,trackerDate:date,\n  geminiApiKey:cfg.geminiApiKey,testMode:cfg.testMode===true,testChatId:String(cfg.testChatId||'').trim()\n }});\n  if(cfg.testMode===true && out.length>=1) break;\n}\nreturn out;"
+      },
+      "id": "1752e7ef-8c5a-4006-b8ac-7fabae065b92",
+      "name": "Build Due Intern Check-ins",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{$json.geminiApiKey}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {contents:[{parts:[{text:'Write a concise, friendly Telegram check-in for '+$json.employeeName+' for the '+$json.slotTime+' IST update. Current task: '+($json.task||'Not specified')+'. Ask for progress and blockers. Do not invent facts. Return only the message text.'}]}],generationConfig:{temperature:0.2,maxOutputTokens:160}} }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "d10f4500-561a-4b3a-a513-0c82585ea835",
+      "name": "Gemini - Draft Intern Check-in",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const src=$('Build Due Intern Check-ins').item.json;\nconst response=$input.item.json;\nconst generated=response.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();\nconst message=generated||`Hi ${src.employeeName}, please share your work update for the ${src.slotTime} IST check-in. What progress have you made, and are you facing any blockers?`;\nconst recipient=src.testMode?src.testChatId:src.chatId;\nif(!recipient || recipient.includes('REPLACE_WITH')) throw new Error('Set a real Telegram test chat ID in Config - Intern Reminders before testing.');\nreturn [{json:{...src,telegramRecipient:recipient,telegramMessage:message}}];"
+      },
+      "id": "cb0209dc-58f4-47f5-9351-eb80c09f5ac2",
+      "name": "Prepare Telegram Intern Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json.telegramRecipient}}",
+        "text": "={{$json.telegramMessage}}",
+        "additionalFields": {}
+      },
+      "id": "51013f00-9b93-494b-931c-de556dc230b8",
+      "name": "Telegram - Send Intern Check-in",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        256
+      ],
+      "webhookId": "f68dee9c-fad0-4ea3-ac01-f1e6e25e3043",
+      "credentials": {
+        "telegramApi": {
+          "id": "j3xtReXFogonQzqd",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "66965404-5811-465a-b7d4-92531b61294f",
+      "name": "Telegram Trigger - Private Messages",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        784
+      ],
+      "webhookId": "c9228fc7-0c66-4c13-b2a7-d3cf9157190c",
+      "credentials": {
+        "telegramApi": {
+          "id": "j3xtReXFogonQzqd",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m=$json.message||{};\nconst chat=m.chat||{};\nconst from=m.from||{};\nconst text=String(m.text||'').trim();\nif(!chat.id || chat.type!=='private') return [];\nconst start=text.match(/^\\/start(?:@\\w+)?(?:\\s+([A-Za-z0-9_-]+))?/i);\nconst dateTime=new Date(Number(m.date||Math.floor(Date.now()/1000))*1000);\nconst parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(dateTime);\nconst p=t=>parts.find(x=>x.type===t)?.value||'';\nconst dateISO=`${p('year')}-${p('month')}-${p('day')}`;\nconst receivedAtLocal=`${dateISO} ${p('hour')}:${p('minute')}:${p('second')}`;\nconst slots=['11:40','12:20','13:00','13:40','14:20','15:00','15:40','16:20','17:00','17:40','18:20','19:00'];\nconst mins=Number(p('hour'))*60+Number(p('minute'));\nconst candidates=slots.map(t=>({t,minute:Number(t.slice(0,2))*60+Number(t.slice(3))})).filter(x=>mins>=x.minute && mins<=x.minute+50).sort((a,b)=>b.minute-a.minute);\nconst slot=candidates[0]||null;\nreturn [{json:{\n isStart:!!start,startEmployeeId:start?.[1]||'',chatId:String(chat.id),telegramUserId:String(from.id||''),\n username:String(from.username||''),firstName:String(from.first_name||''),rawText:text,\n messageId:String(m.message_id||''),dateISO,receivedAtLocal,slotTime:slot?.t||'',\n slotColumnIndex:slot?slots.indexOf(slot.t)+2:-1,hasMatchingSlot:!!slot\n}}];"
+      },
+      "id": "96b77802-8b0d-4622-aee7-756f57df3a9a",
+      "name": "Parse Telegram Private Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be307d74-e648-4282-a12d-297bce5de68b",
+              "leftValue": "={{$json.isStart}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "af946add-dbd9-4d93-ad06-0f0f780c4e8e",
+      "name": "Is Employee Registration (/start)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        304,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 472825042,
+          "mode": "list",
+          "cachedResultName": "Employee Directory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=472825042"
+        },
+        "options": {}
+      },
+      "id": "91df0d1e-e285-45c7-a7c7-215468c85bbe",
+      "name": "Read Directory - Registration",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        496,
+        640
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "lsndoUPZKTmGIygT",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inbound=$('Parse Telegram Private Message').item.json;\nconst rows=$('Read Directory - Registration').all().map(x=>x.json);\nconst norm=v=>String(v??'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');\nconst get=(o,aliases)=>{for(const a of aliases){const k=Object.keys(o||{}).find(x=>norm(x)===norm(a));if(k!==undefined)return o[k];}return '';};\nif(!inbound.startEmployeeId) throw new Error('Missing employee ID in personal /start link.');\nconst idx=rows.findIndex(r=>String(get(r,['Employee_ID','Employee ID'])).trim()===inbound.startEmployeeId);\nif(idx<0) throw new Error('Employee ID from registration link was not found.');\nconst row=rows[idx];\nif(['no','false','0','inactive'].includes(String(get(row,['Active'])).trim().toLowerCase())) throw new Error('Employee is inactive.');\nconst updated=Object.fromEntries(Object.entries(row).filter(([k])=>!['row_number','rowNumber','_rowNumber'].includes(k) && !k.startsWith('_')));\nconst chatKey=Object.keys(row).find(k=>norm(k)==='telegramchatid')||'Telegram_Chat_ID';\nconst enabledKey=Object.keys(row).find(k=>norm(k)==='telegramenabled')||'Telegram_Enabled';\nconst usernameKey=Object.keys(row).find(k=>norm(k)==='telegramusername')||'Telegram_Username';\nupdated[chatKey]=inbound.chatId; updated[enabledKey]='yes'; updated[usernameKey]=inbound.username;\nreturn [{json:updated}];"
+      },
+      "id": "8807e1f7-a6d4-4264-9728-eb7fd14f86c5",
+      "name": "Match Employee and Prepare Telegram Registration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 472825042,
+          "mode": "list",
+          "cachedResultName": "Employee Directory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=472825042"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [
+            "Employee_ID"
+          ],
+          "schema": [
+            {
+              "id": "Employee_ID",
+              "displayName": "Employee_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Role",
+              "displayName": "Role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Telegram_Chat_ID",
+              "displayName": "Telegram_Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Telegram_Username",
+              "displayName": "Telegram_Username",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Telegram_Enabled",
+              "displayName": "Telegram_Enabled",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Active",
+              "displayName": "Active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Manager_Name",
+              "displayName": "Manager_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Manager_Telegram_Chat_ID",
+              "displayName": "Manager_Telegram_Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "375a22a8-0885-48b5-a537-3e618c009d77",
+      "name": "Update Employee Directory - Telegram ID",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        640
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json.chatId}}",
+        "text": "={{$json.reply}}",
+        "additionalFields": {}
+      },
+      "id": "af8846a1-ab68-40b6-9440-58d792405993",
+      "name": "Telegram - Registration Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1584,
+        640
+      ],
+      "webhookId": "7a49a651-f117-45f6-9a78-67836611a3ff",
+      "credentials": {
+        "telegramApi": {
+          "id": "j3xtReXFogonQzqd",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 472825042,
+          "mode": "list",
+          "cachedResultName": "Employee Directory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=472825042"
+        },
+        "options": {}
+      },
+      "id": "93738bd3-d383-4c0a-bde9-a5b7d8b13b94",
+      "name": "Read Directory - Incoming Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        560,
+        848
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1172141371,
+          "mode": "list",
+          "cachedResultName": "2026-11-18",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=1172141371"
+        },
+        "options": {}
+      },
+      "id": "ab620dff-1b68-4ffa-bcb0-c34f8794870e",
+      "name": "Read Date-Specific Intern Tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        464,
+        1056
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "d7852c2f-fc66-4cb4-8e39-ae2a3bebb743",
+      "name": "Wait - Reply Sheet Reads",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        736,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const inbound=$('Parse Telegram Private Message').item.json;\nconst directory=$('Read Directory - Incoming Reply').all().map(x=>x.json);\nconst tracker=$('Read Date-Specific Intern Tracker').all().map(x=>x.json);\nconst norm=v=>String(v??'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');\nconst get=(o,aliases)=>{for(const a of aliases){const k=Object.keys(o||{}).find(x=>norm(x)===norm(a));if(k!==undefined)return o[k];}return '';};\nconst person=directory.find(p=>String(get(p,['Telegram_Chat_ID','Telegram Chat ID'])).trim()===inbound.chatId);\nif(!person) throw new Error('Telegram chat is not registered. Ask the employee to open their personal /start registration link.');\nif(['no','false','0','inactive'].includes(String(get(person,['Active'])).trim().toLowerCase())) throw new Error('Employee is inactive.');\nif(!['yes','true','1'].includes(String(get(person,['Telegram_Enabled'])).trim().toLowerCase())) throw new Error('Telegram_Enabled is not yes.');\nif(!inbound.hasMatchingSlot) throw new Error('Reply is outside the 50-minute check-in response window. No tracker cell was changed.');\nconst employeeName=String(get(person,['Name'])).trim();\nconst idx=tracker.findIndex(r=>{const k=Object.keys(r).find(x=>norm(x).includes('employeename')); return String(k?r[k]:'').trim().toLowerCase()===employeeName.toLowerCase();});\nif(idx<0) throw new Error(`No row for ${employeeName} found in tracker tab ${inbound.dateISO}.`);\nconst row=tracker[idx], keys=Object.keys(row).filter(k=>!['row_number','rowNumber','_rowNumber'].includes(k) && !k.startsWith('_'));\nif(keys.length<14) throw new Error('Daily tracker must have columns A:N in the expected order.');\nconst slotKey=keys[inbound.slotColumnIndex];\nif(!slotKey) throw new Error('Could not resolve check-in column.');\nreturn [{json:{\n ...inbound,employeeName,employeeId:get(person,['Employee_ID','Employee ID']),\n task:String(row[keys.find(k=>norm(k).includes('whatinternisworkingon'))||keys[1]]||'').trim(),\n matchedRow:Object.fromEntries(keys.map(k=>[k,row[k]])),trackerNameKey:keys.find(k=>norm(k).includes('employeename'))||keys[0],slotKey,trackerTabName:inbound.dateISO,\n geminiApiKey:$('Config - Telegram Reply Processing').first().json.geminiApiKey\n}}];"
+      },
+      "id": "c8ad26bf-14fb-4bb0-b1d6-a64eb625e4bf",
+      "name": "Match Telegram Employee and Check-in Slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{$json.geminiApiKey}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {contents:[{parts:[{text:'Classify this employee progress reply. Return only JSON with status (completed, in_progress, blocked, clarification_needed), concise_update, blockers, needs_human_review. Employee: '+$json.employeeName+'. Assigned task: '+($json.task||'Not specified')+'. Reply: '+$json.rawText+'. Do not infer completion unless explicitly stated.'}]}],generationConfig:{temperature:0.1,maxOutputTokens:220,responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{status:{type:'STRING',enum:['completed','in_progress','blocked','clarification_needed']},concise_update:{type:'STRING'},blockers:{type:'STRING'},needs_human_review:{type:'BOOLEAN'}},required:['status','concise_update','blockers','needs_human_review']}}} }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "7b097b50-8a7e-41a9-9007-361dfa0715f2",
+      "name": "Gemini - Classify Telegram Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const src=$('Match Telegram Employee and Check-in Slot').item.json;\nconst r=$input.item.json;\nconst raw=r.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();\nif(!raw) throw new Error('Gemini returned an empty classification.');\nlet c; try{c=JSON.parse(raw);}catch(e){throw new Error('Gemini returned invalid JSON: '+raw);}\nconst allowed=['completed','in_progress','blocked','clarification_needed'];\nif(!allowed.includes(c.status)) throw new Error('Gemini returned an unsupported status.');\nconst update=String(c.concise_update||src.rawText).slice(0,300);\nconst blockers=String(c.blockers||'').slice(0,200);\nconst value=`Status: ${c.status} | Update: ${update}${blockers?' | Blockers: '+blockers:''} | Received: ${src.receivedAtLocal} IST | Telegram message: ${src.messageId}`;\nconst row={...src.matchedRow};\nrow[src.slotKey]=value;\nreturn [{json:row}];"
+      },
+      "id": "77499489-d40b-45c6-957c-86b192c3f44c",
+      "name": "Prepare Intern Tracker Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{$('Match Telegram Employee and Check-in Slot').item.json.trackerTabName}}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Checklist 1.1          Employee Name"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7a0566d0-5e59-44ba-955d-9c8fd1ebb6e5",
+      "name": "Update Intern Tracker - Telegram Reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1632,
+        1008
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json.telegramChatId}}",
+        "text": "={{'Your update has been recorded in the Intern Tracker. Status: '+$json.status+'.'+($json.needsHumanReview?' Management review may be required.':'')}}",
+        "additionalFields": {}
+      },
+      "id": "66be7a11-e41d-4a4e-a6f5-6aeb8fe903f7",
+      "name": "Telegram - Confirm Tracker Update",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        1008
+      ],
+      "webhookId": "e17c4803-5505-4874-bf78-95633dbfefca",
+      "credentials": {
+        "telegramApi": {
+          "id": "j3xtReXFogonQzqd",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 11-18 * * 1-5"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "45,50,55 10 * * 1-5"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0,5 19 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "284f355e-d03f-499d-a4f9-edd1903a6858",
+      "name": "Schedule - Central Reminder Monitor",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -336,
+        1392
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 731551260,
+          "mode": "list",
+          "cachedResultName": "Central Reminder Sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=731551260"
+        },
+        "options": {}
+      },
+      "id": "31eb46a9-b645-4aa9-9c9e-6104dbe45dde",
+      "name": "Read Central Reminder Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        1280
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 472825042,
+          "mode": "list",
+          "cachedResultName": "Employee Directory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=472825042"
+        },
+        "options": {}
+      },
+      "id": "7b2eaafa-1adb-409f-8dec-ed61cdb3f57f",
+      "name": "Read Directory - Central Reminders",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        1488
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1497640156,
+          "mode": "list",
+          "cachedResultName": "Automation Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=1497640156"
+        },
+        "options": {}
+      },
+      "id": "dd600377-445f-4f46-a80d-8fdacf85246d",
+      "name": "Read Automation Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        1712
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "1c6d5ce9-73de-4483-8cd9-4b212d0a8ef0",
+      "name": "Wait - Central Sheet Reads",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        528,
+        1376
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deadline-based reminders. The log's Event_Key prevents repeat sends.\nconst central=$('Read Central Reminder Sheet').all().map(x=>x.json);\nconst directory=$('Read Directory - Central Reminders').all().map(x=>x.json);\nconst logs=$('Read Automation Log').all().map(x=>x.json);\nconst cfg=$('Config - Central Reminders').first().json;\nconst norm=v=>String(v??'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');\nconst get=(o,aliases)=>{const keys=Object.keys(o||{});for(const a of aliases){const target=norm(a);let k=keys.find(x=>norm(x)===target);if(k!==undefined)return o[k];k=keys.find(x=>norm(x).includes(target));if(k!==undefined)return o[k];}return '';};\nconst now=new Date();\nconst parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now);\nconst p=t=>parts.find(x=>x.type===t)?.value||'';\nconst today=`${p('year')}-${p('month')}-${p('day')}`;\nconst minuteNow=Number(p('hour'))*60+Number(p('minute'));\nconst done=v=>['yes','true','1','done','completed','complete','submitted','approved','success'].includes(String(v??'').trim().toLowerCase());\nconst notBlank=v=>{const s=String(v??'').trim().toLowerCase();return !!s&&!['no','pending','not done','na','n/a','false'].includes(s);};\nconst dirByName=new Map();\nfor(const d of directory){const n=String(get(d,['Name'])).trim().toLowerCase();if(n)dirByName.set(n,d);}\nconst sent=new Set(logs.map(x=>String(get(x,['Event_Key'])).trim()).filter(Boolean));\nconst stages=[\n {key:'microaudit',label:'Microaudit Report',due:'11:00',assignee:['Microaudit Assigned To'],status:[],evidence:['Microaudit Report Link']},\n {key:'point_evaluation',label:'Point-Based Evaluation',due:'11:00',assignee:['Evaluation Assigned To'],status:[],evidence:['Task Document']},\n {key:'task_assignment',label:'Task Document Assignment',due:'11:15',assignee:['Task Document Assigned By - 11:15 AM','Task Document Assigned By'],status:['Task Document Assign Status'],evidence:[]},\n {key:'task_ack',label:'Task Acknowledgment',due:'12:00',assignee:['Check 1.2 Name of employees','Name of employees'],status:['Task Acknowledgment Status - 12:00 PM','Task Acknowledgment Status'],evidence:['Task Acknowledgment Link','Acknowledgment Meet Screenshot']},\n {key:'crossaudit',label:'CrossAudit Report',due:'12:30',assignee:['Crossaudit Assigned To'],status:[],evidence:['Crossaudit Report Link']},\n {key:'task_creation',label:'Task Document Creation',due:'18:00',assignee:['Task Document Created By'],status:['Task Document Status'],evidence:[]},\n {key:'eod_audit',label:'EOD Audit Meeting',due:'18:30',assignee:['Check 1.24 Assigned to','Assigned To'],status:['EOD Audit Status'],evidence:['EOD Audit Meet Link','EOD Audit Meet Screenshot']},\n {key:'eod_submission',label:'EOD Submission',due:'18:55',assignee:['Check 1.24 Assigned to','Assigned To'],status:['EOD Submission Status'],evidence:[]}\n];\nconst out=[];\nfor(const row of central){\n const rawDate=String(get(row,['Date'])).trim();\n if(rawDate){ const compact=rawDate.replace(/\\s/g,''); const dmy=`${today.slice(8,10)}/${today.slice(5,7)}/${today.slice(0,4)}`; const mdy=`${today.slice(5,7)}/${today.slice(8,10)}/${today.slice(0,4)}`; if(!compact.includes(today)&&!compact.includes(dmy)&&!compact.includes(mdy)) continue; }\n for(const s of stages){\n  const [h,m]=s.due.split(':').map(Number), dueMin=h*60+m, age=minuteNow-dueMin;\n  if(age<0||age>60) continue;\n  let completed=s.status.some(a=>done(get(row,[a]))) || s.evidence.some(a=>notBlank(get(row,[a])));\n  if(completed) continue;\n  const assignee=String(get(row,s.assignee)).trim();\n  if(!assignee) continue;\n  const names=assignee.split(/[,;\\n]/).map(x=>x.trim()).filter(Boolean);\n  for(const name of names){\n   const person=dirByName.get(name.toLowerCase()); if(!person) continue;\n   if(['no','false','0','inactive'].includes(String(get(person,['Active'])).trim().toLowerCase())) continue;\n   if(!['yes','true','1'].includes(String(get(person,['Telegram_Enabled'])).trim().toLowerCase())) continue;\n   const realChatId=String(get(person,['Telegram_Chat_ID','Telegram Chat ID'])).trim(); if(!realChatId) continue;\n   const chatId=cfg.testMode?String(cfg.testChatId||'').trim():realChatId; if(!chatId || chatId.includes('REPLACE_WITH')) throw new Error('Set Telegram testChatId or disable testMode after testing.');\n   const base=`${today}|${s.key}|${name.toLowerCase()}`;\n   const initial=`${base}|initial`, follow=`${base}|followup`;\n   const initialLookup=cfg.testMode?`${initial}|TEST`:initial;\n   const followLookup=cfg.testMode?`${follow}|TEST`:follow;\n   let eventType='';\n   if(!sent.has(initialLookup)&&age<=10) eventType='initial';\n   else if(sent.has(initialLookup)&&!sent.has(followLookup)&&age>=20) eventType='followup';\n   if(!eventType) continue;\n   const liveEventKey=eventType==='initial'?initial:follow;\n   const eventKey=cfg.testMode?`${liveEventKey}|TEST`:liveEventKey;\n   out.push({json:{\n    eventKey,date:today,employeeId:get(person,['Employee_ID','Employee ID']),\n    employeeName:name,chatId,taskName:s.label,dueTime:s.due,eventType,\n    message:`${eventType==='followup'?'Follow-up reminder: ':'Reminder: '}Your ${s.label} was due by ${s.due} IST. Please update the Central Reminder Sheet with its status and evidence. If already completed, please update the sheet.`,\n    sentAt:new Date().toISOString()\n   }});\n  }\n }\n}\nreturn out;"
+      },
+      "id": "f06aef60-72ad-47fa-beaa-c5762924b4b2",
+      "name": "Identify Pending Central Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json.chatId}}",
+        "text": "={{$json.message}}",
+        "additionalFields": {}
+      },
+      "id": "311fd1d0-c91b-44e9-a7fe-cdabfdd50a00",
+      "name": "Telegram - Send Central Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1312,
+        1472
+      ],
+      "webhookId": "2bac9a99-e4ff-4a91-8264-e305e35b443c",
+      "credentials": {
+        "telegramApi": {
+          "id": "j3xtReXFogonQzqd",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const s=$input.item.json; return [{json:{Event_Key:s.eventKey,Date:s.date,Employee_ID:s.employeeId,Employee_Name:s.employeeName,Telegram_Chat_ID:s.chatId,Task_Name:s.taskName,Due_Time:s.dueTime,Event_Type:s.eventType,Sent_At:s.sentAt,Status:'sent'}}];"
+      },
+      "id": "fa867278-cc61-43c7-8c06-ed0e2ca71e0a",
+      "name": "Prepare Central Automation Log Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs",
+          "mode": "list",
+          "cachedResultName": "xovex_test_sheets_workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1497640156,
+          "mode": "list",
+          "cachedResultName": "Automation Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VlEHjibcdCeJyqJFSpflBROeFAN5o-hKS1dPHhKvbRs/edit#gid=1497640156"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Event_Key",
+              "displayName": "Event_Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Employee_ID",
+              "displayName": "Employee_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Employee_Name",
+              "displayName": "Employee_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Telegram_Chat_ID",
+              "displayName": "Telegram_Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Task_Name",
+              "displayName": "Task_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Due_Time",
+              "displayName": "Due_Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Event_Type",
+              "displayName": "Event_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sent_At",
+              "displayName": "Sent_At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "df85ad46-9439-45e3-a7bd-870f48346d87",
+      "name": "Append Reminder to Automation Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1872,
+        1408
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OcXPUkcm3UECSHvh",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "08602448-f477-4d92-880b-4f4bc6b3da57",
+              "name": "geminiApiKey",
+              "value": "AQ.Ab8RN6IAVOWepB_JJymqEtXh20f8K4ys48VimTr3JGhfT1i2BA",
+              "type": "string"
+            },
+            {
+              "id": "46a7c774-1a56-43c0-bfed-554b2db5be7a",
+              "name": "trackerDateTabFormat",
+              "value": "yyyy-MM-dd",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ee4125cd-b2e8-4334-a42c-c46fbb02a3b6",
+      "name": "Config - Telegram Reply Processing",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        80,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const src=$('Parse Telegram Private Message').item.json; const person=$('Match Employee and Prepare Telegram Registration').item.json; const name=person.Name || 'there'; return [{json:{chatId:src.chatId,reply:`Welcome ${name}. Your private Telegram account is now linked to Xovex. You can reply directly to your check-in reminders.`}}];"
+      },
+      "id": "dafdc969-64a1-454c-be8b-5fb548444106",
+      "name": "Build Telegram Registration Confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6b4bcfc7-d38f-42d5-ae2c-330a7e7968b0",
+              "name": "testMode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "67123ac3-ff66-4b22-b17d-ca900f572540",
+              "name": "testChatId",
+              "value": "5421179222",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ebb28a93-35e7-42b9-8e40-ca810fa14a61",
+      "name": "Config - Central Reminders",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -96,
+        1392
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "106ae83a-aa7c-485e-b576-df8ac4e82bc6",
+      "name": "Wait - Central Log Read",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        800,
+        1440
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Intern Check-in Slots": {
+      "main": [
+        [
+          {
+            "node": "Config - Intern Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config - Intern Reminders": {
+      "main": [
+        [
+          {
+            "node": "Read Today - Intern Tracker",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Employee Directory - Interns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Today - Intern Tracker": {
+      "main": [
+        [
+          {
+            "node": "Wait - Intern Sheet Reads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Employee Directory - Interns": {
+      "main": [
+        [
+          {
+            "node": "Wait - Intern Sheet Reads",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait - Intern Sheet Reads": {
+      "main": [
+        [
+          {
+            "node": "Build Due Intern Check-ins",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Due Intern Check-ins": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Draft Intern Check-in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Draft Intern Check-in": {
+      "main": [
+        [
+          {
+            "node": "Prepare Telegram Intern Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Telegram Intern Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Intern Check-in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger - Private Messages": {
+      "main": [
+        [
+          {
+            "node": "Parse Telegram Private Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Telegram Private Message": {
+      "main": [
+        [
+          {
+            "node": "Config - Telegram Reply Processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Employee Registration (/start)?": {
+      "main": [
+        [
+          {
+            "node": "Read Directory - Registration",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Directory - Incoming Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Date-Specific Intern Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Directory - Registration": {
+      "main": [
+        [
+          {
+            "node": "Match Employee and Prepare Telegram Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Employee and Prepare Telegram Registration": {
+      "main": [
+        [
+          {
+            "node": "Update Employee Directory - Telegram ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Employee Directory - Telegram ID": {
+      "main": [
+        [
+          {
+            "node": "Build Telegram Registration Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Directory - Incoming Reply": {
+      "main": [
+        [
+          {
+            "node": "Wait - Reply Sheet Reads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Date-Specific Intern Tracker": {
+      "main": [
+        [
+          {
+            "node": "Wait - Reply Sheet Reads",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait - Reply Sheet Reads": {
+      "main": [
+        [
+          {
+            "node": "Match Telegram Employee and Check-in Slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Telegram Employee and Check-in Slot": {
+      "main": [
+        [
+          {
+            "node": "Gemini - Classify Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Classify Telegram Reply": {
+      "main": [
+        [
+          {
+            "node": "Prepare Intern Tracker Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Intern Tracker Update": {
+      "main": [
+        [
+          {
+            "node": "Update Intern Tracker - Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Intern Tracker - Telegram Reply": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Confirm Tracker Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule - Central Reminder Monitor": {
+      "main": [
+        [
+          {
+            "node": "Config - Central Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Central Reminder Sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait - Central Sheet Reads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Directory - Central Reminders": {
+      "main": [
+        [
+          {
+            "node": "Wait - Central Sheet Reads",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait - Central Sheet Reads": {
+      "main": [
+        [
+          {
+            "node": "Wait - Central Log Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Automation Log": {
+      "main": [
+        [
+          {
+            "node": "Wait - Central Log Read",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Identify Pending Central Reminders": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Central Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram - Send Central Reminder": {
+      "main": [
+        [
+          {
+            "node": "Prepare Central Automation Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Central Automation Log Row": {
+      "main": [
+        [
+          {
+            "node": "Append Reminder to Automation Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config - Telegram Reply Processing": {
+      "main": [
+        [
+          {
+            "node": "Is Employee Registration (/start)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Telegram Registration Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Registration Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config - Central Reminders": {
+      "main": [
+        [
+          {
+            "node": "Read Central Reminder Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Directory - Central Reminders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Automation Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait - Central Log Read": {
+      "main": [
+        [
+          {
+            "node": "Identify Pending Central Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "active": false
+}
